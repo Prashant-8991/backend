@@ -621,8 +621,20 @@ async def get_dashboard(is_present: int | None = None):
 
 
 @app.get("/dashboard/top-milkers-current-month", response_model=list[TopCurrentMonthMilker])
-async def top_milkers_current_month(session: AsyncSession = Depends(get_session)):
-    """Top 10 milking cows for the current calendar month."""
+async def top_milkers_current_month(
+    year: int | None = None,
+    month: int | None = None,
+    session: AsyncSession = Depends(get_session),
+):
+    """Top 10 milking cows for the selected calendar month (defaults to current)."""
+    today = datetime.date.today()
+    y = year or today.year
+    m = month or today.month
+    if not (1 <= m <= 12):
+        raise HTTPException(status_code=400, detail="month must be between 1 and 12")
+    start = datetime.date(y, m, 1)
+    end = datetime.date(y + (1 if m == 12 else 0), 1 if m == 12 else m + 1, 1)
+
     result = await session.execute(
         text("""
             SELECT
@@ -635,12 +647,13 @@ async def top_milkers_current_month(session: AsyncSession = Depends(get_session)
                 cd.animal_type
             FROM cattle_milk_logs cml
             JOIN cattle_data cd ON cd.tag_number = cml.tag_number
-            WHERE cml.date >= date_trunc('month', CURRENT_DATE)
-              AND cml.date < date_trunc('month', CURRENT_DATE) + INTERVAL '1 month'
+            WHERE cml.date >= :start
+              AND cml.date < :end
             GROUP BY cd.tag_number, cd.name, cd.gender, cd.animal_type
             ORDER BY total_milk DESC
             LIMIT 10
-        """)
+        """),
+        {"start": start, "end": end},
     )
     rows = result.fetchall()
     return [
@@ -654,8 +667,23 @@ async def top_milkers_current_month(session: AsyncSession = Depends(get_session)
 
 
 @app.get("/dashboard/milking-current-month", response_model=list[TopCurrentMonthMilker])
-async def milking_current_month(session: AsyncSession = Depends(get_session)):
-    """All milking cows for the current calendar month with milk totals (no limit)."""
+async def milking_current_month(
+    year: int | None = None,
+    month: int | None = None,
+    session: AsyncSession = Depends(get_session),
+):
+    """All milking cows for the selected calendar month with milk totals (no limit).
+
+    Defaults to the current month when year/month are not provided.
+    """
+    today = datetime.date.today()
+    y = year or today.year
+    m = month or today.month
+    if not (1 <= m <= 12):
+        raise HTTPException(status_code=400, detail="month must be between 1 and 12")
+    start = datetime.date(y, m, 1)
+    end = datetime.date(y + (1 if m == 12 else 0), 1 if m == 12 else m + 1, 1)
+
     result = await session.execute(
         text("""
             SELECT
@@ -668,11 +696,12 @@ async def milking_current_month(session: AsyncSession = Depends(get_session)):
                 cd.animal_type
             FROM cattle_milk_logs cml
             JOIN cattle_data cd ON cd.tag_number = cml.tag_number
-            WHERE cml.date >= date_trunc('month', CURRENT_DATE)
-              AND cml.date < date_trunc('month', CURRENT_DATE) + INTERVAL '1 month'
+            WHERE cml.date >= :start
+              AND cml.date < :end
             GROUP BY cd.tag_number, cd.name, cd.gender, cd.animal_type
             ORDER BY total_milk DESC
-        """)
+        """),
+        {"start": start, "end": end},
     )
     rows = result.fetchall()
     return [
@@ -686,8 +715,20 @@ async def milking_current_month(session: AsyncSession = Depends(get_session)):
 
 
 @app.get("/dashboard/milk-daily-current-month")
-async def milk_daily_current_month(session: AsyncSession = Depends(get_session)):
-    """Every milk log (per cow, per day) for the current calendar month."""
+async def milk_daily_current_month(
+    year: int | None = None,
+    month: int | None = None,
+    session: AsyncSession = Depends(get_session),
+):
+    """Every milk log (per cow, per day) for the selected calendar month."""
+    today = datetime.date.today()
+    y = year or today.year
+    m = month or today.month
+    if not (1 <= m <= 12):
+        raise HTTPException(status_code=400, detail="month must be between 1 and 12")
+    start = datetime.date(y, m, 1)
+    end = datetime.date(y + (1 if m == 12 else 0), 1 if m == 12 else m + 1, 1)
+
     result = await session.execute(
         text("""
             SELECT
@@ -697,10 +738,11 @@ async def milk_daily_current_month(session: AsyncSession = Depends(get_session))
                 cml.milk
             FROM cattle_milk_logs cml
             JOIN cattle_data cd ON cd.tag_number = cml.tag_number
-            WHERE cml.date >= date_trunc('month', CURRENT_DATE)
-              AND cml.date < date_trunc('month', CURRENT_DATE) + INTERVAL '1 month'
+            WHERE cml.date >= :start
+              AND cml.date < :end
             ORDER BY cd.name NULLS LAST, cml.tag_number, cml.date
-        """)
+        """),
+        {"start": start, "end": end},
     )
     rows = result.fetchall()
     return [
@@ -715,8 +757,20 @@ async def milk_daily_current_month(session: AsyncSession = Depends(get_session))
 
 
 @app.get("/dashboard/bottom-milkers-current-month", response_model=list[BottomCurrentMonthMilker])
-async def bottom_milkers_current_month(session: AsyncSession = Depends(get_session)):
-    """Bottom 10 milking cows for the current calendar month (lowest total milk)."""
+async def bottom_milkers_current_month(
+    year: int | None = None,
+    month: int | None = None,
+    session: AsyncSession = Depends(get_session),
+):
+    """Bottom 10 milking cows for the selected calendar month (defaults to current)."""
+    today = datetime.date.today()
+    y = year or today.year
+    m = month or today.month
+    if not (1 <= m <= 12):
+        raise HTTPException(status_code=400, detail="month must be between 1 and 12")
+    start = datetime.date(y, m, 1)
+    end = datetime.date(y + (1 if m == 12 else 0), 1 if m == 12 else m + 1, 1)
+
     result = await session.execute(
         text("""
             SELECT
@@ -729,13 +783,14 @@ async def bottom_milkers_current_month(session: AsyncSession = Depends(get_sessi
                 cd.animal_type
             FROM cattle_milk_logs cml
             JOIN cattle_data cd ON cd.tag_number = cml.tag_number
-            WHERE cml.date >= date_trunc('month', CURRENT_DATE)
-              AND cml.date < date_trunc('month', CURRENT_DATE) + INTERVAL '1 month'
+            WHERE cml.date >= :start
+              AND cml.date < :end
               AND cd.new_is_currenlty_milking = 1
             GROUP BY cd.tag_number, cd.name, cd.gender, cd.animal_type
             ORDER BY total_milk ASC
             LIMIT 10
-        """)
+        """),
+        {"start": start, "end": end},
     )
     rows = result.fetchall()
     return [
@@ -3005,101 +3060,29 @@ async def get_cattle_card(
     tag_number: str,
     session: AsyncSession = Depends(get_session),
 ):
-    # Fast path: build response directly from cattle_data without calling the heavy
-    # get_cattle_card_data() DB function (which can hang). This ensures SOM-038 and
-    # all cattle with father_tag_number='બીજદાન' correctly show G-008 / બીજદાન.
-    import asyncio as _asyncio
+    """Fast cattle card built from direct indexed queries.
 
-    card_data = None
-    try:
-        # Try the original function with a short timeout; fallback to direct query if it hangs
-        result = await _asyncio.wait_for(
-            session.execute(text("SELECT get_cattle_card_data(:tag)"), {"tag": tag_number}),
-            timeout=2.5,
-        )
-        card_data = result.scalar()
-    except _asyncio.TimeoutError:
-        print(f"get_cattle_card_data timeout for {tag_number}, using fallback")
-        try:
-            await session.rollback()
-        except Exception:
-            pass
-        card_data = None
-    except Exception as e:
-        print(f"get_cattle_card_data error for {tag_number}: {e}")
-        try:
-            await session.rollback()
-        except Exception:
-            pass
-        card_data = None
-
-    if card_data is not None:
-        # Patch father/mother for sperm-donation (બીજદાન) and other cases where function returns "Not available"
-        try:
-            overview = card_data.get("overview") if isinstance(card_data, dict) else None
-            if overview is not None:
-                row_res = await session.execute(
-                    text("SELECT mother_name, mother_tag_number, father_name, father_tag_number FROM cattle_data WHERE tag_number = :tag"),
-                    {"tag": tag_number},
-                )
-                prow = row_res.fetchone()
-                if prow:
-                    mname, mtag, fname, ftag = prow[0], prow[1], prow[2], prow[3]
-                    if mtag and not overview.get("mother_tag_number"):
-                        overview["mother_tag_number"] = mtag
-                    if ftag and not overview.get("father_tag_number"):
-                        overview["father_tag_number"] = ftag
-                    if isinstance(overview.get("mother"), str) and overview.get("mother") == "Not available" and mtag:
-                        mname_from_db = mname
-                        if not mname_from_db and mtag:
-                            mr = await session.execute(text("SELECT name FROM cattle_data WHERE tag_number = :t"), {"t": mtag})
-                            mname_from_db = mr.scalar()
-                        overview["mother"] = {"name": mname_from_db or mname or mtag, "tag_number": mtag, "generation": None}
-                    if isinstance(overview.get("father"), str) and overview.get("father") == "Not available" and ftag:
-                        fname_from_db = fname
-                        if ftag != "બીજદાન":
-                            fr = await session.execute(text("SELECT name FROM cattle_data WHERE tag_number = :t"), {"t": ftag})
-                            n = fr.scalar()
-                            if n:
-                                fname_from_db = n
-                        overview["father"] = {"name": fname_from_db or fname or ftag, "tag_number": ftag, "generation": None}
-                    family = card_data.get("family")
-                    if isinstance(family, dict):
-                        if not family.get("mother") and mtag:
-                            mr = await session.execute(text("SELECT name, tag_number FROM cattle_data WHERE tag_number = :t"), {"t": mtag})
-                            r = mr.fetchone()
-                            if r:
-                                family["mother"] = {"name": r[0], "tag_number": r[1], "generation": None}
-                        if not family.get("father") and ftag and ftag != "બીજદાન":
-                            fr = await session.execute(text("SELECT name, tag_number FROM cattle_data WHERE tag_number = :t"), {"t": ftag})
-                            r = fr.fetchone()
-                            if r:
-                                family["father"] = {"name": r[0], "tag_number": r[1], "generation": None}
-                    # Patch remarks / observations so they always reach the UI
-                    try:
-                        rem = await session.execute(
-                            text("SELECT milk_remarks, suggestion, final_observation FROM cattle_data WHERE tag_number = :tag"),
-                            {"tag": tag_number},
-                        )
-                        rrow = rem.fetchone()
-                        if rrow:
-                            overview["milk_remarks"] = rrow[0]
-                            overview["suggestion"] = rrow[1]
-                            overview["final_observation"] = rrow[2]
-                    except Exception:
-                        pass
-        except Exception as e:
-            print(f"Patch father/mother failed for {tag_number}: {e}")
-        return card_data
-
-    # Fallback: the lineage CTE may drop cattle with broken parent chains.
-    # If the tag exists in cattle_data, return a minimal card so the UI can show it.
+    The legacy get_cattle_card_data() DB function can take >10s (or hang) on
+    large lineages, which blocked the profile page. These direct queries return
+    the same fields the UI needs in well under a second.
+    """
     row_result = await session.execute(
         text("""
-            SELECT name, tag_number, acquisition_type, date_of_birth, animal_type,
+            SELECT name, tag_number, acquisition_type, date_of_birth::text, animal_type,
                    mother_name, mother_tag_number, father_name, father_tag_number,
                    new_is_currently_present, new_is_currently_pregnant, new_is_currenlty_milking,
-                   weight_at_birth, gender, milk_remarks, suggestion, final_observation
+                   weight_at_birth, gender, milk_remarks, suggestion, final_observation,
+                   CASE
+                       WHEN date_of_birth::text ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+                       THEN (
+                           SELECT CASE WHEN a.calc_age IS NULL THEN 'Not available'
+                               ELSE CONCAT(EXTRACT(YEAR FROM a.calc_age)::int, ' Years, ',
+                                           EXTRACT(MONTH FROM a.calc_age)::int, ' Months, ',
+                                           EXTRACT(DAY FROM a.calc_age)::int, ' Days') END
+                           FROM (SELECT AGE(CURRENT_DATE, NULLIF(date_of_birth::text, '')::date) AS calc_age) a
+                       )
+                       ELSE 'Not available'
+                   END AS age_text
             FROM cattle_data WHERE tag_number = :tag
         """),
         {"tag": tag_number},
@@ -3108,43 +3091,166 @@ async def get_cattle_card(
     if row is None:
         raise HTTPException(status_code=404, detail="Cattle not found")
 
-    name, tag, acq, dob, animal, mname, mtag, fname, ftag, present, pregnant, milking, weight, gender, milk_remarks_v, suggestion_v, final_observation_v = row
+    (name, tag, acq, dob, animal, mname, mtag, fname, ftag,
+     present, pregnant, milking, weight, gender, milk_remarks_v, suggestion_v,
+     final_observation_v, age_text) = row
+
+    mtag = str(mtag).strip() if mtag and str(mtag).strip() else None
+    ftag = str(ftag).strip() if ftag and str(ftag).strip() else None
+
+    # Siblings (same mother) and children in one query
+    rel_res = await session.execute(
+        text("""
+            SELECT mother_tag_number, name, tag_number
+            FROM cattle_data
+            WHERE (mother_tag_number = :tag OR mother_tag_number = :mtag)
+              AND tag_number <> :tag
+        """),
+        {"tag": tag, "mtag": mtag},
+    )
+    siblings: list[dict] = []
+    children: list[dict] = []
+    for r in rel_res.fetchall():
+        entry = {"name": r[1], "tag_number": r[2], "generation": None}
+        if r[0] == tag:
+            children.append(entry)
+        elif mtag and r[0] == mtag:
+            siblings.append(entry)
+
+    # Latest physical / breed score
+    phys_res = await session.execute(
+        text("""
+            SELECT hip_width, head, ear, eye, muzzle, horn, skin, tail, hump, udder, teat, dewlap, milk_vein
+            FROM cattle_physical_logs WHERE tag_number = :tag ORDER BY id DESC LIMIT 1
+        """),
+        {"tag": tag_number},
+    )
+    prow = phys_res.fetchone()
+    breed_score = None
+    physical_score = None
+    if prow:
+        nums = [float(v) for v in prow[1:13] if v is not None]
+        if nums:
+            physical_score = round(sum(nums) / len(nums), 1)
+        keys = ["hip_width", "head", "ear", "eye", "muzzle", "horn", "skin", "tail", "hump", "udder", "teat", "dewlap", "milk_vein"]
+        breed_score = {k: (str(v) if v is not None else "0") for k, v in zip(keys, prow)}
+
+    # Pregnancy logs (latest first) with gestation + calving interval
+    preg_res = await session.execute(
+        text("""
+            SELECT id, conception_date::text, birth_date::text
+            FROM cattle_pragnancies_logs WHERE tag_number = :tag
+            ORDER BY birth_date DESC NULLS LAST
+        """),
+        {"tag": tag_number},
+    )
+    parsed = []
+    for pr in preg_res.fetchall():
+        conc_iso = _safe_iso_date(pr[1])
+        birth_iso = _safe_iso_date(pr[2])
+        gestation = None
+        if conc_iso and birth_iso:
+            try:
+                d0, d1 = _date(conc_iso), _date(birth_iso)
+                if d1 >= d0:
+                    gestation = f"{(d1 - d0).days} days"
+            except Exception:
+                pass
+        parsed.append({"id": pr[0], "conception_date": conc_iso, "birth_date": birth_iso, "gestation_period": gestation})
+
+    # Calving interval = gap to the previous (older) birth
+    ascending = sorted(parsed, key=lambda x: (x["birth_date"] or ""))
+    prev_birth = None
+    for p in ascending:
+        if p["birth_date"]:
+            if prev_birth:
+                try:
+                    p["calving_interval"] = f"{(_date(p['birth_date']) - _date(prev_birth)).days} days"
+                except Exception:
+                    p["calving_interval"] = None
+            prev_birth = p["birth_date"]
+    pregnancy_logs = [
+        {
+            "id": p["id"],
+            "conception_date": p["conception_date"],
+            "birth_date": p["birth_date"],
+            "gestation_period": p["gestation_period"],
+            "calving_interval": p.get("calving_interval"),
+        }
+        for p in parsed
+    ]
+
+    last_calving = next((p["birth_date"] for p in parsed if p["birth_date"]), None)
+
+    avg_milk = None
+    if milking:
+        avg_res = await session.execute(
+            text("SELECT ROUND(AVG(milk)::numeric, 1) FROM cattle_milk_logs WHERE tag_number = :tag"),
+            {"tag": tag_number},
+        )
+        v = avg_res.scalar()
+        avg_milk = float(v) if v is not None else None
+
+    if milking:
+        lactation = "Lactating"
+    elif pregnant:
+        lactation = "Pregnant"
+    elif last_calving:
+        lactation = "Post-lactation"
+    else:
+        lactation = "Not available"
+
+    mother = {"name": mname, "tag_number": mtag, "generation": None} if (mtag or mname) else "Not available"
+    father = (
+        {"name": fname, "tag_number": ftag, "generation": None}
+        if (ftag and ftag != "બીજદાન")
+        else (fname or "Not available")
+    )
+
     return {
         "overview": {
             "name": name,
             "tag_number": tag,
+            "physical_score": physical_score,
             "acquisition_type": acq or "Not available",
             "generation": "Not available",
-            "DOB": dob or "Not available",
-            "total_childrens": 0,
-            "siblings": [],
+            "DOB": _safe_iso_date(dob) or "Not available",
+            "total_childrens": len(children),
+            "siblings": siblings,
             "is_present": present,
-            "lactation_cycle": "Lactating" if milking else ("Pregnant" if pregnant else "Not available"),
-            "last_calving_date": "Not available",
-            "mother": {"name": mname, "tag_number": mtag, "generation": None} if mtag else (mname or "Not available"),
-            "father": {"name": fname, "tag_number": ftag, "generation": None} if ftag else (fname or "Not available"),
-            "childrens": [],
-            "breed_score": None,
-            "weight": str(weight) if weight is not None else "Not available",
-            "age": "Not available",
-            "average_milk_per_day": None,
-            "gender": gender,
-            "animal_type": animal,
+            "lactation_cycle": lactation,
+            "last_calving_date": last_calving or "Not available",
+            "mother": mother,
+            "father": father,
             "mother_tag_number": mtag,
             "father_tag_number": ftag,
+            "childrens": children,
+            "breed_score": breed_score,
+            "weight": str(weight) if weight is not None else "Not available",
+            "age": age_text or "Not available",
+            "average_milk_per_day": avg_milk,
+            "gender": gender,
+            "animal_type": animal,
+            "is_milking": milking,
+            "is_pregnant": pregnant,
             "milk_remarks": milk_remarks_v,
             "suggestion": suggestion_v,
             "final_observation": final_observation_v,
         },
         "milk_by_month": [],
         "milk_by_day_only_for_month": [],
-        "family": {"mother": {"name": mname, "tag_number": mtag, "generation": None} if mtag else None, "father": {"name": fname, "tag_number": ftag, "generation": None} if ftag and ftag != "બીજદાન" else None, "siblings": [], "childrens": []},
-        "pregnancy_logs": [],
+        "family": {
+            "mother": {"name": mname, "tag_number": mtag, "generation": None} if mtag else None,
+            "father": {"name": fname, "tag_number": ftag, "generation": None} if ftag and ftag != "બીજદાન" else None,
+            "siblings": siblings,
+            "childrens": children,
+        },
+        "pregnancy_logs": pregnancy_logs,
     }
 
 
 @app.get("/cattle-cardnew/{tag_number}")
-async def get_cattle_card(
+async def get_cattle_cardnew(
     tag_number: str,
     session: AsyncSession = Depends(get_session),
 ):

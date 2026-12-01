@@ -59,6 +59,10 @@ class CattleCardOverview(BaseModel):
     breed_score: BreedScore | None = None
     weight: str | None = None
     age: str | None = None
+    gender: str | None = None
+    animal_type: str | None = None
+    is_milking: int | None = None
+    is_pregnant: int | None = None
     average_milk_per_day: float | None = None
     milk_remarks: str | None = None
     suggestion: str | None = None

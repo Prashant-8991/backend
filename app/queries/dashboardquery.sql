@@ -868,7 +868,9 @@ begin
             end,
             'average_milk_per_day', case when me.new_is_currenlty_milking = 1 then (select round(avg(milk)::numeric, 1) from cattle_milk_logs where tag_number = target_tag) else null end,
             'gender', me.gender,
-            'animal_type', me.animal_type
+            'animal_type', me.animal_type,
+            'is_milking', me.new_is_currenlty_milking,
+            'is_pregnant', me.new_is_currently_pregnant
         ),
         'milk_by_month', case when me.new_is_currenlty_milking = 1
             then coalesce((select json_agg(json_build_object('date', month_group, 'milk', total_milk)) from (
